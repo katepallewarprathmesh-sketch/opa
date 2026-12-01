@@ -1168,6 +1168,21 @@ func (o *optimizer) Do(ctx context.Context) error {
 
 		for j := range pq.Support {
 			fileName := o.getSupportModuleFilename(usedFilenames, pq.Support[j], i, j)
+			loc := ast.NewLocation(nil, fileName, 1, 1)
+			for _, rule := range pq.Support[j].Rules {
+				if rule.Location == nil {
+					rule.Location = loc
+				} else if rule.Location.File == "" {
+					rule.Location.File = fileName
+				}
+				if rule.Head != nil {
+					if rule.Head.Location == nil {
+						rule.Head.Location = loc
+					} else if rule.Head.Location.File == "" {
+						rule.Head.Location.File = fileName
+					}
+				}
+			}
 			modules[j] = bundle.ModuleFile{
 				URL:    fileName,
 				Path:   fileName,
@@ -1272,10 +1287,13 @@ func (o *optimizer) getSupportForEntrypoint(queries []ast.Body, entrypoint *ast.
 			o.debug.Printf("optimizer: entrypoint: %v: discard due to self-reference", entrypoint)
 			return nil
 		}
+		head := ast.NewHead(name, nil, resultsym)
+		head.Location = query.Loc()
 		module.Rules = append(module.Rules, &ast.Rule{ // TODO(sr): use RefHead instead?
-			Head:   ast.NewHead(name, nil, resultsym),
-			Body:   query,
-			Module: module,
+			Location: query.Loc(),
+			Head:     head,
+			Body:     query,
+			Module:   module,
 		})
 	}
 
